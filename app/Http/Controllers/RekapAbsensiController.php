@@ -56,6 +56,7 @@ class RekapAbsensiController extends Controller
             'daftarKelas' => $daftarKelas,
             'kelasTerpilih' => $kelasTerpilih,
             'tanggal' => $tanggal,
+            'tanggalBelumDiatur' => $data['tanggalBelumDiatur'] ?? false,
         ]));
     }
 
@@ -87,8 +88,8 @@ class RekapAbsensiController extends Controller
 
             foreach ($data['siswaRekap'] as $s) {
                 fputcsv($out, [
-                    $s['nis'],
-                    $s['nama'],
+                    $this->csvSafe($s['nis']),
+                    $this->csvSafe($s['nama']),
                     $s['waktu_absen'] ?? '-',
                     $s['status'],
                 ]);
@@ -103,6 +104,12 @@ class RekapAbsensiController extends Controller
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
         ]);
+    }
+
+    /** Lindungi nilai teks dari formula injection saat CSV dibuka di spreadsheet. */
+    private function csvSafe(string $value): string
+    {
+        return preg_match('/^[\s]*[=+\-@]/u', $value) ? "'" . $value : $value;
     }
 
     private function buildRekap(int $kelasId, string $tanggal): array
@@ -131,16 +138,20 @@ class RekapAbsensiController extends Controller
             ->keyBy('siswa_id');
 
         $pengaturan = \App\Models\PengaturanSekolah::first();
+        $kalenderTanggal = \App\Models\KalenderSekolah::whereDate('tanggal', $tanggal)->first();
+        $jenisHari = \App\Models\KalenderSekolah::jenisUntukTanggal($tanggal);
         $sekarang = now('Asia/Jakarta');
         $hariIni = $sekarang->toDateString();
         $jamTutup = $pengaturan
             ? \Carbon\Carbon::parse($tanggal . ' ' . ($pengaturan->jam_tutup_absen ?? '10:00:00'), 'Asia/Jakarta')
             : \Carbon\Carbon::parse($tanggal . ' 10:00:00', 'Asia/Jakarta');
 
-        // Untuk tanggal lampau, atau hari ini setelah jam tutup → belum absen + tanpa izin = Alfa
-        $anggapAlfa = $tanggal < $hariIni || ($tanggal === $hariIni && $sekarang->gte($jamTutup));
+        // Hari kerja Senin-Jumat otomatis efektif; entri kalender manual dapat mengubahnya.
+        $hariSekolah = $jenisHari === 'hari_sekolah';
+        $tanggalLibur = $jenisHari === 'libur';
+        $anggapAlfa = $hariSekolah && ($tanggal < $hariIni || ($tanggal === $hariIni && $sekarang->gte($jamTutup)));
 
-        $siswaRekap = $daftarSiswa->map(function ($siswa) use ($dataAbsensi, $izinDisetujui, $anggapAlfa) {
+        $siswaRekap = $daftarSiswa->map(function ($siswa) use ($dataAbsensi, $izinDisetujui, $anggapAlfa, $tanggalLibur) {
             $absensi = $dataAbsensi->get($siswa->id);
             $izin = $izinDisetujui->get($siswa->id);
 
@@ -148,6 +159,8 @@ class RekapAbsensiController extends Controller
                 $status = $absensi->status; // hadir / terlambat
             } elseif ($izin) {
                 $status = 'izin';
+            } elseif ($tanggalLibur) {
+                $status = 'libur';
             } elseif ($anggapAlfa) {
                 $status = 'alfa';
             } else {
@@ -170,6 +183,7 @@ class RekapAbsensiController extends Controller
             'jumlahIzin' => $siswaRekap->filter(fn ($s) => $s['status'] === 'izin')->count(),
             'jumlahAlfa' => $siswaRekap->filter(fn ($s) => $s['status'] === 'alfa')->count(),
             'jumlahBelumAbsen' => $siswaRekap->filter(fn ($s) => $s['status'] === 'belum')->count(),
+            'tanggalBelumDiatur' => false,
         ];
     }
 }

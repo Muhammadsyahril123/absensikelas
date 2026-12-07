@@ -44,6 +44,14 @@ class CatatanAbsensiController extends Controller
             ->whereDate('tanggal', $tanggal)
             ->orderByDesc('created_at');
 
+        if ($user->role === 'guru') {
+            abort_unless($user->guru, 403);
+            $kelasAksesIds = $user->guru->kelas()->pluck('kelas.id');
+            $query->whereHas('siswa', function ($q) use ($kelasAksesIds) {
+                $q->whereIn('kelas_id', $kelasAksesIds);
+            });
+        }
+
         if ($request->filled('kelas_id')) {
             $query->whereHas('siswa', function ($q) use ($request) {
                 $q->where('kelas_id', $request->kelas_id);
@@ -52,7 +60,9 @@ class CatatanAbsensiController extends Controller
 
         $catatan = $query->get();
 
-        $daftarKelas = Kelas::orderBy('nama_kelas')->get();
+        $daftarKelas = $user->role === 'guru'
+            ? $user->guru->kelas()->orderBy('nama_kelas')->get()
+            : Kelas::orderBy('nama_kelas')->get();
 
         // Kelas yang diampu sebagai wali kelas.
         $kelasWaliIds = collect();
@@ -79,7 +89,9 @@ class CatatanAbsensiController extends Controller
     {
         abort_unless(Auth::user()->role === 'guru', 403);
 
-        $daftarKelas = Kelas::orderBy('nama_kelas')->get();
+        $guru = Auth::user()->guru;
+        abort_unless($guru, 403);
+        $daftarKelas = $guru->kelas()->orderBy('nama_kelas')->get();
 
         return view('catatan.create', compact('daftarKelas'));
     }
@@ -97,6 +109,11 @@ class CatatanAbsensiController extends Controller
         $request->validate([
             'kelas_id' => ['required', 'integer', 'exists:kelas,id'],
         ]);
+
+        $user = Auth::user();
+        if ($user->role === 'guru') {
+            abort_unless($user->guru && $user->guru->kelas()->where('kelas.id', $request->kelas_id)->exists(), 403);
+        }
 
         $siswa = Siswa::where('kelas_id', $request->kelas_id)
             ->orderBy('nama')
@@ -142,6 +159,11 @@ class CatatanAbsensiController extends Controller
                 'max:2000',
             ],
         ]);
+
+        $siswa = Siswa::findOrFail($data['siswa_id']);
+        $punyaAksesKelas = Auth::user()->guru
+            && Auth::user()->guru->kelas()->where('kelas.id', $siswa->kelas_id)->exists();
+        abort_unless($punyaAksesKelas, 403, 'Siswa bukan berasal dari kelas yang Anda ajar.');
 
         CatatanAbsensi::create([
             'siswa_id' => $data['siswa_id'],

@@ -66,6 +66,9 @@
                         @php $st = strtolower(trim($s['status'])); @endphp
                         @if($st==='hadir') <span class="smk-badge smk-badge-success">Hadir</span>
                         @elseif($st==='terlambat') <span class="smk-badge smk-badge-warning">Terlambat</span>
+                        @elseif($st==='alfa') <span class="smk-badge smk-badge-danger">Alpa</span>
+                        @elseif($st==='izin') <span class="smk-badge smk-badge-success">Izin</span>
+                        @elseif($st==='libur') <span class="smk-badge smk-badge-muted">Libur</span>
                         @else <span class="smk-badge smk-badge-muted">Belum Absen</span>
                         @endif
                     </td>

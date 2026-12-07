@@ -16,6 +16,7 @@ class AbsensiController extends Controller
         $request->validate([
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'accuracy' => ['required', 'numeric', 'min:0', 'max:100'],
         ]);
 
         $user = Auth::user();
@@ -25,6 +26,10 @@ class AbsensiController extends Controller
         }
 
         $pengaturan = PengaturanSekolah::first();
+        $jenisHariIni = \App\Models\KalenderSekolah::jenisUntukTanggal(now('Asia/Jakarta')->toDateString());
+        if ($jenisHariIni === 'libur') {
+            return back()->withErrors(['absensi' => 'Hari ini ditetapkan sebagai hari libur. Absensi tidak dibuka.']);
+        }
 
         if (!$pengaturan) {
             return back()->withErrors([
@@ -36,11 +41,11 @@ class AbsensiController extends Controller
         $tanggal = $sekarang->toDateString();
         $siswaId = $user->siswa->id;
 
-        // Batasan jam absen (dari jam_masuk - 1 jam s/d jam_tutup_absen)
+        // Absensi mulai dibuka tepat pada jam masuk yang ditetapkan sekolah.
         $jamBuka = Carbon::parse(
             $tanggal . ' ' . ($pengaturan->jam_masuk ?? '06:30:00'),
             'Asia/Jakarta'
-        )->subHour();
+        );
 
         $jamTutup = Carbon::parse(
             $tanggal . ' ' . ($pengaturan->jam_tutup_absen ?? '10:00:00'),

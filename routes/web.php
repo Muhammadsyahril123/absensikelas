@@ -17,6 +17,7 @@ use App\Http\Controllers\ResetPasswordSiswaController;
 use App\Http\Controllers\SiswaWaliKelasController;
 use App\Http\Controllers\PengaturanSekolahController;
 use App\Http\Controllers\ImportSiswaController;
+use App\Http\Controllers\KalenderSekolahController;
 
 /*
 |--------------------------------------------------------------------------
@@ -313,6 +314,12 @@ Route::middleware([
         CatatanAbsensiController::class,
         'tindakLanjut',
     ])->name('guru-piket.catatan.tindak-lanjut');
+
+    // Kalender sekolah: tanggal harus ditandai eksplisit sebelum dihitung Alpa
+    Route::get('/guru-piket/kalender', [KalenderSekolahController::class, 'index'])->name('kalender.index');
+    Route::post('/guru-piket/kalender', [KalenderSekolahController::class, 'store'])->name('kalender.store');
+    Route::post('/guru-piket/kalender/sinkronkan', [KalenderSekolahController::class, 'sinkronkan'])->name('kalender.sinkronkan');
+    Route::delete('/guru-piket/kalender/{kalender}', [KalenderSekolahController::class, 'destroy'])->name('kalender.destroy');
 
     // Pengaturan sekolah
     Route::get('/guru-piket/pengaturan', [

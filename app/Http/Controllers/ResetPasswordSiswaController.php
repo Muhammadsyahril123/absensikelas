@@ -39,13 +39,18 @@ class ResetPasswordSiswaController extends Controller
             ]);
         }
 
-        $akunSiswa->password = Hash::make('123456');
+        $passwordSementara = bin2hex(random_bytes(5));
+        $akunSiswa->password = Hash::make($passwordSementara);
         $akunSiswa->wajib_ganti_password = true;
         $akunSiswa->save();
 
         return back()->with(
             'success',
-            'Password siswa berhasil direset menjadi 123456. Siswa wajib mengganti password saat login.'
-        );
+            'Password sementara berhasil dibuat. Sampaikan kepada siswa secara langsung.'
+        )->with('kredensial_reset', [
+            'nis' => $siswa->nis,
+            'nama' => $siswa->nama,
+            'password' => $passwordSementara,
+        ]);
     }
 }

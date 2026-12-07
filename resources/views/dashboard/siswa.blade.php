@@ -22,6 +22,7 @@
         @csrf
         <input type="hidden" name="latitude" id="latitude">
         <input type="hidden" name="longitude" id="longitude">
+        <input type="hidden" name="accuracy" id="accuracy">
         <button type="button" id="btn-absen" class="smk-btn smk-btn-block">Absen sekarang</button>
     </form>
     <p id="absen-status" class="smk-sub" style="margin-top:0.5rem"></p>

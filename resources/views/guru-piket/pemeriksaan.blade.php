@@ -12,7 +12,9 @@
     · Jam tutup absen {{ $jamTutup }}
 </p>
 
-@if($sudahLewatJamTutup)
+@if($hariIniLibur)
+    <div class="smk-alert smk-alert-info">Hari ini ditandai sebagai hari libur. Status Alpa tidak dihitung.</div>
+@elseif($sudahLewatJamTutup)
     <div class="smk-alert smk-alert-info">
         Sudah lewat jam tutup. Siswa yang belum absen dan tanpa izin disetujui dihitung alfa.
     </div>
@@ -147,4 +149,17 @@
         </tbody>
     </table>
 </div>
+<h2 class="smk-title" style="font-size:1rem;margin-top:1.25rem">Pengajuan alasan keterlambatan</h2>
+<p class="smk-sub">Menunggu pemeriksaan: {{ $jumlahMenungguTerlambat }}</p>
+@forelse($pengajuanKeterlambatan as $item)
+<div class="smk-card"><strong>{{ $item->siswa->nama ?? '-' }}</strong><span class="smk-sub" style="display:inline"> · {{ $item->siswa->kelas->nama_kelas ?? '-' }}</span>
+<p class="smk-sub">{{ $item->absensi?->tanggal?->format('d-m-Y') ?? '-' }} · {{ $item->absensi->waktu_absen ?? '-' }}</p><p>{{ $item->alasan }}</p>
+<p>Status: <strong>{{ ucfirst($item->status) }}</strong></p>
+@if($item->status === 'menunggu')<div class="smk-row">
+<form method="POST" action="{{ route('guru-piket.pemeriksaan.keterlambatan', $item->id) }}">@csrf @method('PATCH')<input type="hidden" name="status" value="disetujui"><button class="smk-btn smk-btn-success">Terima alasan</button></form>
+<form method="POST" action="{{ route('guru-piket.pemeriksaan.keterlambatan', $item->id) }}" onsubmit="return confirm('Tolak alasan ini?')">@csrf @method('PATCH')<input type="hidden" name="status" value="ditolak"><button class="smk-btn smk-btn-danger">Tolak alasan</button></form>
+</div>@elseif($item->pemeriksa)<small>Diperiksa oleh {{ $item->pemeriksa->name }} pada {{ $item->diperiksa_pada?->format('d-m-Y H:i') }}</small>@endif
+</div>
+@empty<div class="smk-alert smk-alert-info">Belum ada pengajuan alasan keterlambatan.</div>@endforelse
+
 @endsection

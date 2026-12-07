@@ -20,10 +20,12 @@ class PemeriksaanPengajuanController extends Controller
         $sekarang = Carbon::now('Asia/Jakarta');
 
         $pengaturan = PengaturanSekolah::first();
+        $jenisHariIni = \App\Models\KalenderSekolah::jenisUntukTanggal($hariIni);
+        $hariIniHariSekolah = $jenisHariIni === 'hari_sekolah';
         $jamTutup = $pengaturan
             ? Carbon::parse($hariIni . ' ' . ($pengaturan->jam_tutup_absen ?? '10:00:00'), 'Asia/Jakarta')
             : Carbon::parse($hariIni . ' 10:00:00', 'Asia/Jakarta');
-        $sudahLewatJamTutup = $sekarang->gte($jamTutup);
+        $sudahLewatJamTutup = $hariIniHariSekolah && $sekarang->gte($jamTutup);
 
         $pengajuanIzinSakit = PengajuanIzinSakit::with(['siswa.kelas', 'pemeriksa'])
             ->orderByRaw("CASE WHEN status = 'menunggu' THEN 0 ELSE 1 END")
@@ -77,13 +79,22 @@ class PemeriksaanPengajuanController extends Controller
             }
         }
 
+        $pengajuanKeterlambatan = \App\Models\PengajuanKeterlambatan::with(['siswa.kelas', 'absensi', 'pemeriksa'])
+            ->orderByRaw("CASE WHEN status = 'menunggu' THEN 0 ELSE 1 END")
+            ->latest()->get();
+
         $jumlahMenungguIzin = $pengajuanIzinSakit->where('status', 'menunggu')->count();
+        $jumlahMenungguTerlambat = $pengajuanKeterlambatan->where('status', 'menunggu')->count();
 
         return view('guru-piket.pemeriksaan', [
             'pengajuanIzinSakit' => $pengajuanIzinSakit,
             'jumlahMenungguIzin' => $jumlahMenungguIzin,
+            'pengajuanKeterlambatan' => $pengajuanKeterlambatan,
+            'jumlahMenungguTerlambat' => $jumlahMenungguTerlambat,
             'hariIni' => $hariIni,
             'sudahLewatJamTutup' => $sudahLewatJamTutup,
+            'hariIniBelumDiatur' => false,
+            'hariIniLibur' => $jenisHariIni === 'libur',
             'jamTutup' => $jamTutup->format('H:i'),
             'ringkasan' => [
                 'hadir' => $hadir->count(),
@@ -129,9 +140,22 @@ class PemeriksaanPengajuanController extends Controller
 
     public function periksaKeterlambatan(Request $request, int $id)
     {
-        return back()->with(
-            'error',
-            'Konfirmasi keterlambatan tidak digunakan. Lihat ringkasan harian di halaman ini.'
-        );
+        $data = $request->validate([
+            'status' => ['required', Rule::in(['disetujui', 'ditolak'])],
+        ]);
+
+        $berhasil = DB::transaction(function () use ($id, $data) {
+            $pengajuan = \App\Models\PengajuanKeterlambatan::whereKey($id)->lockForUpdate()->firstOrFail();
+            if ($pengajuan->status !== 'menunggu') return false;
+            $pengajuan->status = $data['status'];
+            $pengajuan->diperiksa_oleh = Auth::id();
+            $pengajuan->diperiksa_pada = now('Asia/Jakarta');
+            $pengajuan->save();
+            return true;
+        });
+
+        return back()->with($berhasil ? 'success' : 'error', $berhasil
+            ? 'Alasan keterlambatan berhasil diperiksa.'
+            : 'Pengajuan ini sudah pernah diperiksa.');
     }
 }

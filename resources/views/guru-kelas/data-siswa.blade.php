@@ -1,6 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Kelola Siswa')
 @section('content')
+@if(session('kredensial_reset'))<div class="smk-alert smk-alert-warning"><strong>Password sementara (tampil sekali)</strong><br>NIS: {{ session('kredensial_reset.nis') }}<br>Nama: {{ session('kredensial_reset.nama') }}<br>Password: <code>{{ session('kredensial_reset.password') }}</code><br>Sampaikan langsung kepada siswa dan jangan kirim ke grup umum.</div>@endif
 <a href="{{ route('dashboard.guru') }}" class="smk-back">← Kembali</a>
 <h1 class="smk-section-title">Kelola Siswa (Wali Kelas)</h1>
 <p class="smk-section-sub">
@@ -21,7 +22,7 @@
                 <td>{{ $s->kelas->nama_kelas ?? '-' }}</td>
                 <td>
                     <form method="POST" action="{{ route('wali-kelas.siswa.reset-password', $s) }}"
-                          onsubmit="return confirm('Reset password ke default?')">
+                          onsubmit="return confirm('Buat password sementara acak untuk siswa ini?')">
                         @csrf
                         <button class="smk-btn smk-btn-outline" style="padding:0.35rem 0.7rem;font-size:0.75rem">Reset password</button>
                     </form>

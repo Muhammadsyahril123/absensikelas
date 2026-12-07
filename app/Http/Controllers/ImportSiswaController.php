@@ -14,21 +14,26 @@ class ImportSiswaController extends Controller
 {
     public function index()
     {
-        abort_unless(Auth::user()->role === 'guru', 403);
+        $user = Auth::user();
+        abort_unless($user->role === 'guru' && $user->guru, 403);
 
-        $kelas = Kelas::orderBy('nama_kelas')->get();
+        $kelas = $user->guru->kelasWali()->orderBy('nama_kelas')->get();
 
         return view('import.siswa', compact('kelas'));
     }
 
     public function store(Request $request)
     {
-        abort_unless(Auth::user()->role === 'guru', 403);
+        $user = Auth::user();
+        abort_unless($user->role === 'guru' && $user->guru, 403);
 
         $request->validate([
-            'kelas_id' => ['required', 'exists:kelas,id'],
+            'kelas_id' => ['required', 'integer', 'exists:kelas,id'],
             'file' => ['required', 'file', 'mimes:csv,txt', 'max:2048'],
         ]);
+
+        $kelasDiampu = $user->guru->kelasWali()->where('kelas.id', $request->kelas_id)->exists();
+        abort_unless($kelasDiampu, 403, 'Import hanya dapat dilakukan oleh wali kelas yang bersangkutan.');
 
         $file = $request->file('file');
         $handle = fopen($file->getRealPath(), 'r');
@@ -41,6 +46,8 @@ class ImportSiswaController extends Controller
         $baris = 0;
         $berhasil = 0;
         $gagal = [];
+        $nisDalamFile = [];
+        $kredensialSementara = [];
 
         DB::beginTransaction();
 
@@ -65,15 +72,22 @@ class ImportSiswaController extends Controller
                     continue;
                 }
 
+                if (isset($nisDalamFile[$nis])) {
+                    $gagal[] = "Baris {$baris}: NIS {$nis} duplikat di dalam file";
+                    continue;
+                }
+                $nisDalamFile[$nis] = true;
+
                 if (User::where('username', $nis)->exists() || Siswa::where('nis', $nis)->exists()) {
                     $gagal[] = "Baris {$baris}: NIS {$nis} sudah ada";
                     continue;
                 }
 
+                $passwordSementara = bin2hex(random_bytes(5));
                 $user = User::create([
                     'name' => $nama,
                     'username' => $nis,
-                    'password' => Hash::make('password'),
+                    'password' => Hash::make($passwordSementara),
                     'role' => 'siswa',
                     'wajib_ganti_password' => true,
                 ]);
@@ -85,6 +99,7 @@ class ImportSiswaController extends Controller
                     'nama' => $nama,
                 ]);
 
+                $kredensialSementara[] = ['nis' => $nis, 'nama' => $nama, 'password' => $passwordSementara];
                 $berhasil++;
             }
 
@@ -93,7 +108,8 @@ class ImportSiswaController extends Controller
             DB::rollBack();
             fclose($handle);
 
-            return back()->withErrors(['file' => 'Import gagal: ' . $e->getMessage()]);
+            report($e);
+            return back()->withErrors(['file' => 'Import gagal karena terjadi kesalahan. Periksa format CSV dan log aplikasi.']);
         }
 
         fclose($handle);
@@ -106,6 +122,6 @@ class ImportSiswaController extends Controller
             }
         }
 
-        return back()->with('success', $pesan);
+        return back()->with('success', $pesan)->with('kredensial_sementara', $kredensialSementara);
     }
 }

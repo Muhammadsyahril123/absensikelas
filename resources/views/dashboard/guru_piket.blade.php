@@ -23,4 +23,5 @@
         <p>Lokasi &amp; jam absensi</p>
     </a>
 </div>
+<a class="smk-menu" href="{{ route('kalender.index') }}"><h3>Kalender Sekolah</h3><p>Tandai hari efektif dan hari libur</p></a>
 @endsection
