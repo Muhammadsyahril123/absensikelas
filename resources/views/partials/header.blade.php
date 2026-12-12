@@ -9,7 +9,7 @@
         </a>
         @auth
         <div class="smk-header-actions">
-            <span class="smk-user">{{ auth()->user()->name ?? auth()->user()->username }}</span>
+            <span class="smk-user">{{ auth()->user()->name ?? auth()->user()->username }} · {{ strtoupper(str_replace('_', ' ', auth()->user()->role)) }}</span>
             <form action="{{ route('logout') }}" method="POST" style="margin:0">
                 @csrf
                 <button type="submit">Keluar</button>

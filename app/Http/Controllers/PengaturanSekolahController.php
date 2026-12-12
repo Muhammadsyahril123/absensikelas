@@ -10,7 +10,7 @@ class PengaturanSekolahController extends Controller
 {
     public function edit()
     {
-        abort_unless(Auth::user()->role === 'guru_piket', 403);
+        abort_unless(Auth::user()->role === 'admin', 403);
 
         $pengaturan = PengaturanSekolah::first();
 
@@ -32,7 +32,7 @@ class PengaturanSekolahController extends Controller
 
     public function update(Request $request)
     {
-        abort_unless(Auth::user()->role === 'guru_piket', 403);
+        abort_unless(Auth::user()->role === 'admin', 403);
 
         $data = $request->validate([
             'nama_sekolah' => ['required', 'string', 'max:150'],
