@@ -3,10 +3,10 @@
 
 @section('content')
 <h1 class="smk-section-title">Pengaturan Sekolah</h1>
-<p class="smk-section-sub">Lokasi GPS, radius, dan jam absensi — dikelola guru piket.</p>
+<p class="smk-section-sub">Lokasi GPS, radius, dan jam absensi — dikelola admin.</p>
 
 <div class="smk-card">
-    <form method="POST" action="{{ route('pengaturan.update') }}" class="smk-stack">
+    <form method="POST" action="{{ route('admin.pengaturan.update') }}" class="smk-stack">
         @csrf
         @method('PUT')
         <div>

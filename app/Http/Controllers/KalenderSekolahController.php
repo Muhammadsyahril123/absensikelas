@@ -12,7 +12,7 @@ class KalenderSekolahController extends Controller
 {
     public function index()
     {
-        abort_unless(Auth::user()->role === 'guru_piket', 403);
+        abort_unless(Auth::user()->role === 'admin', 403);
         $tanggalMulai = request('mulai', now('Asia/Jakarta')->startOfMonth()->toDateString());
         $tanggalAkhir = request('akhir', now('Asia/Jakarta')->endOfMonth()->toDateString());
         abort_if($tanggalMulai > $tanggalAkhir, 422, 'Rentang tanggal tidak valid.');
@@ -22,7 +22,7 @@ class KalenderSekolahController extends Controller
 
     public function store(Request $request)
     {
-        abort_unless(Auth::user()->role === 'guru_piket', 403);
+        abort_unless(Auth::user()->role === 'admin', 403);
         $data = $request->validate([
             'tanggal' => ['required', 'date'],
             'jenis' => ['required', 'in:hari_sekolah,libur'],
@@ -36,11 +36,11 @@ class KalenderSekolahController extends Controller
 
     /**
      * Mengambil libur nasional dan cuti bersama dari API, lalu menyimpannya lokal.
-     * Entri manual Guru Piket (dibuat_oleh tidak null) tidak pernah ditimpa.
+     * Entri manual Admin (dibuat_oleh tidak null) tidak pernah ditimpa.
      */
     public function sinkronkan(Request $request)
     {
-        abort_unless(Auth::user()->role === 'guru_piket', 403);
+        abort_unless(Auth::user()->role === 'admin', 403);
 
         $tahun = (int) $request->input('tahun', now('Asia/Jakarta')->year);
         if ($tahun < 2020 || $tahun > 2100) {
@@ -131,7 +131,7 @@ class KalenderSekolahController extends Controller
 
     public function destroy(KalenderSekolah $kalender)
     {
-        abort_unless(Auth::user()->role === 'guru_piket', 403);
+        abort_unless(Auth::user()->role === 'admin', 403);
         $kalender->delete();
         return back()->with('success', 'Tanggal kalender dihapus.');
     }

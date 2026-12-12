@@ -18,6 +18,7 @@ use App\Http\Controllers\SiswaWaliKelasController;
 use App\Http\Controllers\PengaturanSekolahController;
 use App\Http\Controllers\ImportSiswaController;
 use App\Http\Controllers\KalenderSekolahController;
+use App\Http\Controllers\AdminController;
 
 /*
 |--------------------------------------------------------------------------
@@ -83,6 +84,7 @@ Route::get('/dashboard', function () {
         'siswa' => redirect()->route('dashboard.siswa'),
         'guru' => redirect()->route('dashboard.guru'),
         'guru_piket' => redirect()->route('dashboard.guru_piket'),
+        'admin' => redirect()->route('admin.dashboard'),
         default => abort(403),
     };
 })->middleware('auth')->name('dashboard');
@@ -315,20 +317,35 @@ Route::middleware([
         'tindakLanjut',
     ])->name('guru-piket.catatan.tindak-lanjut');
 
-    // Kalender sekolah: tanggal harus ditandai eksplisit sebelum dihitung Alpa
-    Route::get('/guru-piket/kalender', [KalenderSekolahController::class, 'index'])->name('kalender.index');
-    Route::post('/guru-piket/kalender', [KalenderSekolahController::class, 'store'])->name('kalender.store');
-    Route::post('/guru-piket/kalender/sinkronkan', [KalenderSekolahController::class, 'sinkronkan'])->name('kalender.sinkronkan');
-    Route::delete('/guru-piket/kalender/{kalender}', [KalenderSekolahController::class, 'destroy'])->name('kalender.destroy');
+});
 
-    // Pengaturan sekolah
-    Route::get('/guru-piket/pengaturan', [
-        PengaturanSekolahController::class,
-        'edit',
-    ])->name('pengaturan.edit');
 
-    Route::put('/guru-piket/pengaturan', [
-        PengaturanSekolahController::class,
-        'update',
-    ])->name('pengaturan.update');
+/*
+|--------------------------------------------------------------------------
+| Administrasi Sistem (Admin)
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
+
+    Route::get('/guru', [AdminController::class, 'guruIndex'])->name('guru.index');
+    Route::post('/guru', [AdminController::class, 'guruStore'])->name('guru.store');
+    Route::put('/guru/{guru}', [AdminController::class, 'guruUpdate'])->name('guru.update');
+
+    Route::get('/kelas', [AdminController::class, 'kelasIndex'])->name('kelas.index');
+    Route::post('/kelas', [AdminController::class, 'kelasStore'])->name('kelas.store');
+    Route::put('/kelas/{kelas}', [AdminController::class, 'kelasUpdate'])->name('kelas.update');
+
+    Route::get('/penugasan', [AdminController::class, 'penugasanIndex'])->name('penugasan.index');
+    Route::post('/penugasan', [AdminController::class, 'penugasanStore'])->name('penugasan.store');
+    Route::delete('/penugasan/{id}', [AdminController::class, 'penugasanDestroy'])->whereNumber('id')->name('penugasan.destroy');
+
+    // Kalender dan konfigurasi absensi menjadi kewenangan admin.
+    Route::get('/kalender', [KalenderSekolahController::class, 'index'])->name('kalender.index');
+    Route::post('/kalender', [KalenderSekolahController::class, 'store'])->name('kalender.store');
+    Route::post('/kalender/sinkronkan', [KalenderSekolahController::class, 'sinkronkan'])->name('kalender.sinkronkan');
+    Route::delete('/kalender/{kalender}', [KalenderSekolahController::class, 'destroy'])->name('kalender.destroy');
+
+    Route::get('/pengaturan', [PengaturanSekolahController::class, 'edit'])->name('pengaturan.edit');
+    Route::put('/pengaturan', [PengaturanSekolahController::class, 'update'])->name('pengaturan.update');
 });
