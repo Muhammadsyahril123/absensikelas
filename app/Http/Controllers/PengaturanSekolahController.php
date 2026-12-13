@@ -27,7 +27,11 @@ class PengaturanSekolahController extends Controller
             ]);
         }
 
-        return view('pengaturan.edit', compact('pengaturan'));
+        $jamTidakKonsisten = $pengaturan->batas_toleransi < $pengaturan->jam_masuk
+            || $pengaturan->batas_wajib_alasan < $pengaturan->batas_toleransi
+            || $pengaturan->jam_tutup_absen <= $pengaturan->batas_wajib_alasan;
+
+        return view('pengaturan.edit', compact('pengaturan', 'jamTidakKonsisten'));
     }
 
     public function update(Request $request)
@@ -40,9 +44,9 @@ class PengaturanSekolahController extends Controller
             'longitude_sekolah' => ['required', 'numeric', 'between:-180,180'],
             'radius_meter' => ['required', 'integer', 'min:10', 'max:5000'],
             'jam_masuk' => ['required', 'date_format:H:i'],
-            'batas_toleransi' => ['required', 'date_format:H:i'],
-            'batas_wajib_alasan' => ['required', 'date_format:H:i'],
-            'jam_tutup_absen' => ['required', 'date_format:H:i'],
+            'batas_toleransi' => ['required', 'date_format:H:i', 'after_or_equal:jam_masuk'],
+            'batas_wajib_alasan' => ['required', 'date_format:H:i', 'after_or_equal:batas_toleransi'],
+            'jam_tutup_absen' => ['required', 'date_format:H:i', 'after:batas_wajib_alasan'],
         ]);
 
         // Simpan dengan detik agar cocok kolom time

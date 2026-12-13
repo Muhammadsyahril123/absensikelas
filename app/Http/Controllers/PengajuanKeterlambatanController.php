@@ -6,6 +6,8 @@ use App\Models\Absensi;
 use App\Models\PengajuanKeterlambatan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use App\Models\User;
+use App\Notifications\SistemNotification;
 
 class PengajuanKeterlambatanController extends Controller
 {
@@ -90,6 +92,14 @@ class PengajuanKeterlambatanController extends Controller
             'alasan' => $data['alasan'],
             'status' => 'menunggu',
         ]);
+
+        User::where('role', 'guru_piket')->get()->each(function ($petugas) use ($siswa, $data) {
+            $petugas->notify(new SistemNotification(
+                'Alasan keterlambatan baru',
+                $siswa->nama . ' mengirim alasan keterlambatan untuk tanggal ' . $data['tanggal'] . '.',
+                '/guru-piket/pemeriksaan'
+            ));
+        });
 
         return redirect()
             ->route('keterlambatan.index')

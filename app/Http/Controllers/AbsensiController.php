@@ -16,7 +16,7 @@ class AbsensiController extends Controller
         $request->validate([
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
-            'accuracy' => ['required', 'numeric', 'min:0', 'max:100'],
+            'accuracy' => ['required', 'numeric', 'min:0', 'max:2000'],
         ]);
 
         $user = Auth::user();

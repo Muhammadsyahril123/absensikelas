@@ -8,14 +8,17 @@
 <div class="smk-card" style="margin-bottom:1.25rem">
     <form action="{{ route('rekap.index') }}" method="GET" class="smk-row">
         <div>
-            <label class="smk-label">Kelas</label>
-            <select name="kelas_id" class="smk-select" required>
-                @foreach($daftarKelas as $kelas)
-                    <option value="{{ $kelas->id }}" @selected($kelasTerpilih && $kelasTerpilih->id === $kelas->id)>
-                        {{ $kelas->nama_kelas }}
-                    </option>
-                @endforeach
-            </select>
+            <label class="smk-label">Kelas wali</label>
+            @if($daftarKelas->count() === 1)
+                <input type="hidden" name="kelas_id" value="{{ $daftarKelas->first()->id }}">
+                <div class="smk-input" aria-readonly="true">{{ $daftarKelas->first()->nama_kelas }}</div>
+            @else
+                <select name="kelas_id" class="smk-select" required>
+                    @foreach($daftarKelas as $kelas)
+                        <option value="{{ $kelas->id }}" @selected($kelasTerpilih && $kelasTerpilih->id === $kelas->id)>{{ $kelas->nama_kelas }}</option>
+                    @endforeach
+                </select>
+            @endif
         </div>
         <div>
             <label class="smk-label">Tanggal</label>
@@ -37,18 +40,14 @@
         <strong>{{ $kelasTerpilih->nama_kelas }}</strong>
         <span style="color:#64748b"> · {{ \Carbon\Carbon::parse($tanggal)->format('d-m-Y') }}</span>
     </div>
-    <div class="smk-rekap-top">
-        <div class="smk-stats">
-        <div class="smk-stat"><div class="label">Total</div><div class="value blue">{{ $jumlahSiswa }}</div></div>
+    <div class="smk-stats">
+        <div class="smk-stat"><div class="label">Total siswa</div><div class="value blue">{{ $jumlahSiswa }}</div></div>
         <div class="smk-stat"><div class="label">Hadir</div><div class="value green">{{ $jumlahHadir }}</div></div>
         <div class="smk-stat"><div class="label">Terlambat</div><div class="value yellow">{{ $jumlahTerlambat }}</div></div>
+        <div class="smk-stat"><div class="label">Izin</div><div class="value blue">{{ $jumlahIzin }}</div></div>
+        <div class="smk-stat"><div class="label">Sakit</div><div class="value yellow">{{ $jumlahSakit }}</div></div>
+        <div class="smk-stat"><div class="label">Alpa</div><div class="value red">{{ $jumlahAlfa }}</div></div>
         <div class="smk-stat"><div class="label">Belum absen</div><div class="value red">{{ $jumlahBelumAbsen }}</div></div>
-    </div>
-        <div class="smk-card smk-chart-card">
-            <div class="smk-chart-head"><strong>Komposisi Kehadiran</strong><span>{{ $kelasTerpilih->nama_kelas }}</span></div>
-            <div class="smk-chart-box"><canvas id="smkRekapChart"
-                data-hadir="{{ $jumlahHadir }}" data-terlambat="{{ $jumlahTerlambat }}" data-belum="{{ $jumlahBelumAbsen }}"></canvas></div>
-        </div>
     </div>
     <div class="smk-table-wrap">
         <table class="smk-table">
@@ -68,6 +67,7 @@
                         @elseif($st==='terlambat') <span class="smk-badge smk-badge-warning">Terlambat</span>
                         @elseif($st==='alfa') <span class="smk-badge smk-badge-danger">Alpa</span>
                         @elseif($st==='izin') <span class="smk-badge smk-badge-success">Izin</span>
+                        @elseif($st==='sakit') <span class="smk-badge smk-badge-warning">Sakit</span>
                         @elseif($st==='libur') <span class="smk-badge smk-badge-muted">Libur</span>
                         @else <span class="smk-badge smk-badge-muted">Belum Absen</span>
                         @endif

@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use App\Models\User;
+use App\Notifications\SistemNotification;
 
 class PengajuanIzinSakitController extends Controller
 {
@@ -38,14 +40,15 @@ class PengajuanIzinSakitController extends Controller
 
         $data = $request->validate([
             'jenis' => ['required', 'in:izin,sakit'],
-            'tanggal' => ['required', 'date', 'after_or_equal:' . $hariIni],
+            'tanggal' => ['required', 'date', 'after_or_equal:' . Carbon::now('Asia/Jakarta')->subDays(30)->toDateString(), 'before_or_equal:' . Carbon::now('Asia/Jakarta')->addDays(90)->toDateString()],
             'tanggal_selesai' => ['nullable', 'date', 'after_or_equal:tanggal'],
             'alasan' => ['required', 'string', 'max:2000'],
             'bukti' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:2048'],
         ], [
             'jenis.required' => 'Pilih jenis pengajuan.',
             'tanggal.required' => 'Tanggal mulai wajib diisi.',
-            'tanggal.after_or_equal' => 'Tanggal tidak boleh sebelum hari ini.',
+            'tanggal.after_or_equal' => 'Tanggal pengajuan maksimal 30 hari ke belakang.',
+            'tanggal.before_or_equal' => 'Tanggal mulai tidak boleh lebih dari 90 hari ke depan.',
             'tanggal_selesai.after_or_equal' => 'Tanggal selesai harus sama atau setelah tanggal mulai.',
             'alasan.required' => 'Alasan wajib diisi.',
             'bukti.mimes' => 'Bukti harus JPG, PNG, atau PDF.',
@@ -55,22 +58,16 @@ class PengajuanIzinSakitController extends Controller
         $tanggalMulai = $data['tanggal'];
         $tanggalSelesai = $data['tanggal_selesai'] ?? $tanggalMulai;
 
-        // Cek overlap pengajuan aktif (menunggu / disetujui)
+        // Cegah pengajuan aktif dengan rentang tanggal yang saling bertumpuk.
         $overlap = PengajuanIzinSakit::where('siswa_id', $siswa->id)
             ->whereIn('status', ['menunggu', 'disetujui'])
-            ->where(function ($q) use ($tanggalMulai, $tanggalSelesai) {
-                $q->whereDate('tanggal', '<=', $tanggalSelesai)
-                    ->where(function ($q2) use ($tanggalMulai) {
-                        $q2->whereNull('tanggal_selesai')
-                            ->whereDate('tanggal', '>=', $tanggalMulai)
-                            ->orWhereDate('tanggal_selesai', '>=', $tanggalMulai);
-                    });
-            })
+            ->whereDate('tanggal', '<=', $tanggalSelesai)
+            ->whereRaw('COALESCE(tanggal_selesai, tanggal) >= ?', [$tanggalMulai])
             ->exists();
 
         if ($overlap) {
             return back()->withErrors([
-                'pengajuan' => 'Sudah ada pengajuan yang overlap di tanggal tersebut.',
+                'pengajuan' => 'Sudah ada pengajuan aktif pada rentang tanggal tersebut.',
             ])->withInput();
         }
 
@@ -96,6 +93,14 @@ class PengajuanIzinSakitController extends Controller
             }
             throw $e;
         }
+
+        User::where('role', 'guru_piket')->get()->each(function ($petugas) use ($siswa, $data) {
+            $petugas->notify(new SistemNotification(
+                'Pengajuan izin/sakit baru',
+                $siswa->nama . ' mengajukan ' . $data['jenis'] . ' dan menunggu pemeriksaan.',
+                '/guru-piket/pemeriksaan'
+            ));
+        });
 
         return redirect()
             ->route('pengajuan.index')

@@ -18,13 +18,14 @@
         </div>
         <div class="smk-row">
             <div>
-                <label class="smk-label">Tanggal mulai</label>
+                <label class="smk-label">Tanggal mulai tidak masuk</label>
                 <input type="date" name="tanggal" class="smk-input"
                        value="{{ old('tanggal', now('Asia/Jakarta')->toDateString()) }}" required>
             </div>
             <div>
                 <label class="smk-label">Tanggal selesai (opsional)</label>
                 <input type="date" name="tanggal_selesai" class="smk-input" value="{{ old('tanggal_selesai') }}">
+                <small class="smk-sub">Isi jika izin atau sakit berlangsung lebih dari satu hari. Cukup kirim satu pengajuan untuk seluruh rentang tersebut.</small>
             </div>
         </div>
         <div>

@@ -8,6 +8,9 @@ use App\Models\Siswa;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
+use App\Models\User;
+use App\Notifications\SistemNotification;
+use Illuminate\Support\Facades\DB;
 
 class DispensasiController extends Controller
 {
@@ -33,7 +36,7 @@ class DispensasiController extends Controller
         ));
     }
 
-    // Menyimpan dispensasi baru.
+    // Menyimpan dispensasi untuk sekolah, kelas, atau beberapa siswa sekaligus.
     public function store(Request $request)
     {
         $data = $request->validate([
@@ -41,60 +44,53 @@ class DispensasiController extends Controller
             'keterangan' => ['required', 'string', 'max:3000'],
             'tanggal' => ['required', 'date'],
             'waktu_mulai' => ['nullable', 'date_format:H:i'],
-            'waktu_selesai' => [
-                'nullable',
-                'date_format:H:i',
-                'after:waktu_mulai',
-            ],
-            'tujuan' => [
-                'required',
-                Rule::in(['sekolah', 'kelas', 'siswa']),
-            ],
+            'waktu_selesai' => ['nullable', 'date_format:H:i', 'after:waktu_mulai'],
+            'tujuan' => ['required', Rule::in(['sekolah', 'kelas', 'siswa'])],
+            'kelas_id' => ['required_if:tujuan,kelas', 'nullable', 'exists:kelas,id'],
+            'siswa_ids' => ['required_if:tujuan,siswa', 'array', 'min:1'],
+            'siswa_ids.*' => ['integer', 'distinct', 'exists:siswa,id'],
         ]);
 
-        $tujuan = $data['tujuan'];
-
-        // Dispensasi untuk seluruh sekolah.
-        if ($tujuan === 'sekolah') {
-            $data['siswa_id'] = null;
-            $data['kelas_id'] = null;
+        $recipientQuery = User::query()->where('role', 'siswa');
+        $siswaIds = [];
+        if ($data['tujuan'] === 'kelas') {
+            $recipientQuery->whereHas('siswa', fn ($q) => $q->where('kelas_id', $data['kelas_id']));
+        } elseif ($data['tujuan'] === 'siswa') {
+            $siswaIds = $data['siswa_ids'];
+            $recipientQuery->whereHas('siswa', fn ($q) => $q->whereIn('id', $siswaIds));
         }
 
-        // Dispensasi untuk kelas tertentu.
-        elseif ($tujuan === 'kelas') {
-            $request->validate([
-                'kelas_id' => [
-                    'required',
-                    'exists:kelas,id',
-                ],
-            ]);
+        DB::transaction(function () use ($data, $siswaIds) {
+            $base = [
+                'guru_piket_id' => Auth::id(),
+                'judul' => $data['judul'],
+                'keterangan' => $data['keterangan'],
+                'tanggal' => $data['tanggal'],
+                'waktu_mulai' => $data['waktu_mulai'] ?? null,
+                'waktu_selesai' => $data['waktu_selesai'] ?? null,
+            ];
 
-            $data['kelas_id'] = $request->input('kelas_id');
-            $data['siswa_id'] = null;
-        }
+            if ($data['tujuan'] === 'sekolah') {
+                Dispensasi::create($base + ['kelas_id' => null, 'siswa_id' => null]);
+            } elseif ($data['tujuan'] === 'kelas') {
+                Dispensasi::create($base + ['kelas_id' => $data['kelas_id'], 'siswa_id' => null]);
+            } else {
+                foreach ($siswaIds as $siswaId) {
+                    Dispensasi::create($base + ['kelas_id' => null, 'siswa_id' => $siswaId]);
+                }
+            }
+        });
 
-        // Dispensasi untuk siswa tertentu.
-        elseif ($tujuan === 'siswa') {
-            $request->validate([
-                'siswa_id' => [
-                    'required',
-                    'exists:siswa,id',
-                ],
-            ]);
+        $url = '/siswa/dispensasi';
+        $recipientQuery->get()->each(function ($user) use ($data, $url) {
+            $user->notify(new SistemNotification(
+                'Informasi dispensasi baru',
+                $data['judul'] . ' — berlaku ' . $data['tanggal'] . '.',
+                $url
+            ));
+        });
 
-            $data['siswa_id'] = $request->input('siswa_id');
-            $data['kelas_id'] = null;
-        }
-
-        unset($data['tujuan']);
-
-        $data['guru_piket_id'] = Auth::id();
-
-        Dispensasi::create($data);
-
-        return redirect()
-            ->route('dispensasi.piket')
-            ->with('success', 'Informasi dispensasi berhasil ditambahkan.');
+        return redirect()->route('dispensasi.piket')->with('success', 'Informasi dispensasi berhasil dibagikan.');
     }
 
     // Menghapus dispensasi.

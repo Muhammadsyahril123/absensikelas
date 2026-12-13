@@ -22,7 +22,7 @@
 </div>
 <div class="smk-card">
     <h2 class="smk-title">Daftar Guru</h2>
-    <div class="smk-table-wrap"><table class="smk-table"><thead><tr><th>Nama</th><th>NIP</th><th>Username</th><th>Role</th><th>Kelas ditugaskan</th><th>Perbarui</th></tr></thead><tbody>
+    <div class="smk-table-wrap"><table class="smk-table"><thead><tr><th>Nama</th><th>NIP</th><th>Username</th><th>Role</th><th>Kelas ditugaskan</th><th>Perbarui</th><th>Hapus</th></tr></thead><tbody>
     @forelse($guru as $item)
         <tr><td>{{ $item->nama }}</td><td>{{ $item->nip }}</td><td>{{ $item->user->username }}</td><td>{{ $item->user->role === 'guru_piket' ? 'Guru Piket' : 'Guru' }}</td><td>{{ $item->kelas_count }}</td><td>
             <form method="POST" action="{{ route('admin.guru.update', $item) }}" class="smk-stack">@csrf @method('PUT')
@@ -31,8 +31,13 @@
                 <select class="smk-select" name="role" required><option value="guru" @selected($item->user->role === 'guru')>Guru</option><option value="guru_piket" @selected($item->user->role === 'guru_piket')>Guru Piket</option></select>
                 <button class="smk-btn smk-btn-secondary">Simpan perubahan</button>
             </form>
+        </td><td>
+            <form method="POST" action="{{ route('admin.guru.destroy', $item) }}" onsubmit="return confirm('Hapus akun guru ini? Riwayat aktivitas akan dipertahankan dan dapat mencegah penghapusan.')">
+                @csrf @method('DELETE')
+                <button class="smk-btn smk-btn-danger" type="submit">Hapus</button>
+            </form>
         </td></tr>
-    @empty <tr><td colspan="6">Belum ada data guru.</td></tr> @endforelse
+    @empty <tr><td colspan="7">Belum ada data guru.</td></tr> @endforelse
     </tbody></table></div>
 </div>
 @endsection

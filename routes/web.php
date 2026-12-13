@@ -19,6 +19,7 @@ use App\Http\Controllers\PengaturanSekolahController;
 use App\Http\Controllers\ImportSiswaController;
 use App\Http\Controllers\KalenderSekolahController;
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\NotifikasiController;
 
 /*
 |--------------------------------------------------------------------------
@@ -52,6 +53,12 @@ Route::post('/logout', [
     LoginController::class,
     'destroy',
 ])->middleware('auth')->name('logout');
+
+Route::middleware('auth')->group(function () {
+    Route::get('/notifikasi', [NotifikasiController::class, 'index'])->name('notifikasi.index');
+    Route::patch('/notifikasi/baca-semua', [NotifikasiController::class, 'readAll'])->name('notifikasi.read-all');
+    Route::patch('/notifikasi/{id}/baca', [NotifikasiController::class, 'read'])->name('notifikasi.read');
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -331,10 +338,12 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::get('/guru', [AdminController::class, 'guruIndex'])->name('guru.index');
     Route::post('/guru', [AdminController::class, 'guruStore'])->name('guru.store');
     Route::put('/guru/{guru}', [AdminController::class, 'guruUpdate'])->name('guru.update');
+    Route::delete('/guru/{guru}', [AdminController::class, 'guruDestroy'])->name('guru.destroy');
 
     Route::get('/kelas', [AdminController::class, 'kelasIndex'])->name('kelas.index');
     Route::post('/kelas', [AdminController::class, 'kelasStore'])->name('kelas.store');
     Route::put('/kelas/{kelas}', [AdminController::class, 'kelasUpdate'])->name('kelas.update');
+    Route::delete('/kelas/{kelas}', [AdminController::class, 'kelasDestroy'])->name('kelas.destroy');
 
     Route::get('/penugasan', [AdminController::class, 'penugasanIndex'])->name('penugasan.index');
     Route::post('/penugasan', [AdminController::class, 'penugasanStore'])->name('penugasan.store');

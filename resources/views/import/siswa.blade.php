@@ -21,12 +21,19 @@
         @csrf
         <div>
             <label class="smk-label">Kelas tujuan</label>
-            <select name="kelas_id" class="smk-select" required>
-                <option value="">Pilih kelas</option>
-                @foreach($kelas as $k)
-                    <option value="{{ $k->id }}" @selected(old('kelas_id')==$k->id)>{{ $k->nama_kelas }}</option>
-                @endforeach
-            </select>
+            @if($kelas->count() === 1)
+                <input type="hidden" name="kelas_id" value="{{ $kelas->first()->id }}">
+                <div class="smk-input" aria-readonly="true">{{ $kelas->first()->nama_kelas }}</div>
+                <small class="smk-sub">Kelas tujuan mengikuti penugasan wali kelas Anda.</small>
+            @elseif($kelas->count() > 1)
+                <select name="kelas_id" class="smk-select" required>
+                    @foreach($kelas as $k)
+                        <option value="{{ $k->id }}" @selected(old('kelas_id')==$k->id)>{{ $k->nama_kelas }}</option>
+                    @endforeach
+                </select>
+            @else
+                <div class="smk-alert smk-alert-info">Belum ada kelas yang ditugaskan sebagai wali kelas pada akun Anda.</div>
+            @endif
         </div>
         <div>
             <label class="smk-label">File CSV</label>

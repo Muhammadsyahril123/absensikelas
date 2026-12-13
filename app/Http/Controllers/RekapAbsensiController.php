@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Absensi;
+use App\Services\RekapKehadiranService;
 use App\Models\Siswa;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -26,7 +26,7 @@ class RekapAbsensiController extends Controller
             now('Asia/Jakarta')->toDateString()
         );
 
-        $daftarKelas = $user->guru->kelas()->orderBy('nama_kelas')->get();
+        $daftarKelas = $user->guru->kelasWali()->orderBy('nama_kelas')->get();
 
         if ($daftarKelas->isEmpty()) {
             return view('rekap.index', [
@@ -71,12 +71,12 @@ class RekapAbsensiController extends Controller
         ]);
 
         $kelasId = (int) $request->kelas_id;
-        $punyaAkses = $user->guru->kelas()->where('kelas.id', $kelasId)->exists();
+        $punyaAkses = $user->guru->kelasWali()->where('kelas.id', $kelasId)->exists();
         abort_unless($punyaAkses, 403);
 
         $tanggal = $request->tanggal;
         $data = $this->buildRekap($kelasId, $tanggal);
-        $namaKelas = $user->guru->kelas()->where('kelas.id', $kelasId)->first()?->nama_kelas ?? 'kelas';
+        $namaKelas = $user->guru->kelasWali()->where('kelas.id', $kelasId)->first()?->nama_kelas ?? 'kelas';
 
         $filename = 'rekap-' . str_replace(' ', '-', strtolower($namaKelas)) . '-' . $tanggal . '.csv';
 
@@ -115,74 +115,28 @@ class RekapAbsensiController extends Controller
     private function buildRekap(int $kelasId, string $tanggal): array
     {
         $daftarSiswa = Siswa::where('kelas_id', $kelasId)->orderBy('nama')->get();
-        $ids = $daftarSiswa->pluck('id');
+        $statusPerSiswa = app(RekapKehadiranService::class)->untukSiswa($daftarSiswa, $tanggal);
 
-        $dataAbsensi = Absensi::whereIn('siswa_id', $ids)
-            ->whereDate('tanggal', $tanggal)
-            ->get()
-            ->keyBy('siswa_id');
-
-        $izinDisetujui = \App\Models\PengajuanIzinSakit::whereIn('siswa_id', $ids)
-            ->where('status', 'disetujui')
-            ->whereDate('tanggal', '<=', $tanggal)
-            ->where(function ($q) use ($tanggal) {
-                $q->where(function ($q2) use ($tanggal) {
-                    $q2->whereNull('tanggal_selesai')->whereDate('tanggal', $tanggal);
-                })->orWhere(function ($q2) use ($tanggal) {
-                    $q2->whereNotNull('tanggal_selesai')
-                        ->whereDate('tanggal', '<=', $tanggal)
-                        ->whereDate('tanggal_selesai', '>=', $tanggal);
-                });
-            })
-            ->get()
-            ->keyBy('siswa_id');
-
-        $pengaturan = \App\Models\PengaturanSekolah::first();
-        $kalenderTanggal = \App\Models\KalenderSekolah::whereDate('tanggal', $tanggal)->first();
-        $jenisHari = \App\Models\KalenderSekolah::jenisUntukTanggal($tanggal);
-        $sekarang = now('Asia/Jakarta');
-        $hariIni = $sekarang->toDateString();
-        $jamTutup = $pengaturan
-            ? \Carbon\Carbon::parse($tanggal . ' ' . ($pengaturan->jam_tutup_absen ?? '10:00:00'), 'Asia/Jakarta')
-            : \Carbon\Carbon::parse($tanggal . ' 10:00:00', 'Asia/Jakarta');
-
-        // Hari kerja Senin-Jumat otomatis efektif; entri kalender manual dapat mengubahnya.
-        $hariSekolah = $jenisHari === 'hari_sekolah';
-        $tanggalLibur = $jenisHari === 'libur';
-        $anggapAlfa = $hariSekolah && ($tanggal < $hariIni || ($tanggal === $hariIni && $sekarang->gte($jamTutup)));
-
-        $siswaRekap = $daftarSiswa->map(function ($siswa) use ($dataAbsensi, $izinDisetujui, $anggapAlfa, $tanggalLibur) {
-            $absensi = $dataAbsensi->get($siswa->id);
-            $izin = $izinDisetujui->get($siswa->id);
-
-            if ($absensi) {
-                $status = $absensi->status; // hadir / terlambat
-            } elseif ($izin) {
-                $status = 'izin';
-            } elseif ($tanggalLibur) {
-                $status = 'libur';
-            } elseif ($anggapAlfa) {
-                $status = 'alfa';
-            } else {
-                $status = 'belum';
-            }
-
+        $siswaRekap = $daftarSiswa->map(function ($siswa) use ($statusPerSiswa) {
+            $hasil = $statusPerSiswa->get($siswa->id, []);
             return [
                 'nama' => $siswa->nama,
                 'nis' => $siswa->nis,
-                'waktu_absen' => $absensi?->waktu_absen,
-                'status' => $status,
+                'waktu_absen' => $hasil['waktu_absen'] ?? null,
+                'status' => $hasil['status'] ?? 'belum',
             ];
         });
 
         return [
             'siswaRekap' => $siswaRekap,
             'jumlahSiswa' => $siswaRekap->count(),
-            'jumlahHadir' => $siswaRekap->filter(fn ($s) => $s['status'] === 'hadir')->count(),
-            'jumlahTerlambat' => $siswaRekap->filter(fn ($s) => $s['status'] === 'terlambat')->count(),
-            'jumlahIzin' => $siswaRekap->filter(fn ($s) => $s['status'] === 'izin')->count(),
-            'jumlahAlfa' => $siswaRekap->filter(fn ($s) => $s['status'] === 'alfa')->count(),
-            'jumlahBelumAbsen' => $siswaRekap->filter(fn ($s) => $s['status'] === 'belum')->count(),
+            'jumlahHadir' => $siswaRekap->where('status', 'hadir')->count(),
+            'jumlahTerlambat' => $siswaRekap->where('status', 'terlambat')->count(),
+            'jumlahIzin' => $siswaRekap->where('status', 'izin')->count(),
+            'jumlahSakit' => $siswaRekap->where('status', 'sakit')->count(),
+            'jumlahAlfa' => $siswaRekap->where('status', 'alfa')->count(),
+            'jumlahBelumAbsen' => $siswaRekap->where('status', 'belum')->count(),
+            'jumlahLibur' => $siswaRekap->where('status', 'libur')->count(),
             'tanggalBelumDiatur' => false,
         ];
     }

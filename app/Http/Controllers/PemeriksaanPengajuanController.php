@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use App\Notifications\SistemNotification;
 
 class PemeriksaanPengajuanController extends Controller
 {
@@ -135,6 +136,13 @@ class PemeriksaanPengajuanController extends Controller
             return back()->with('error', 'Pengajuan ini sudah pernah diperiksa.');
         }
 
+        $pengajuan = PengajuanIzinSakit::with('siswa.user')->find($id);
+        $pengajuan?->siswa?->user?->notify(new SistemNotification(
+            'Status pengajuan diperbarui',
+            'Pengajuan ' . $pengajuan->jenis . ' Anda telah ' . $data['status'] . '.',
+            '/pengajuan-izin-sakit'
+        ));
+
         return back()->with('success', 'Pengajuan izin/sakit berhasil diperiksa.');
     }
 
@@ -153,6 +161,15 @@ class PemeriksaanPengajuanController extends Controller
             $pengajuan->save();
             return true;
         });
+
+        if ($berhasil) {
+            $pengajuan = \App\Models\PengajuanKeterlambatan::with('siswa.user')->find($id);
+            $pengajuan?->siswa?->user?->notify(new SistemNotification(
+                'Status alasan keterlambatan diperbarui',
+                'Alasan keterlambatan Anda telah ' . $data['status'] . '.',
+                '/pengajuan-keterlambatan'
+            ));
+        }
 
         return back()->with($berhasil ? 'success' : 'error', $berhasil
             ? 'Alasan keterlambatan berhasil diperiksa.'

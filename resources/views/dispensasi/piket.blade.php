@@ -49,15 +49,17 @@
             </select>
         </div>
         <div id="pilihSiswa" style="{{ old('tujuan')==='siswa' ? '' : 'display:none' }}">
-            <label class="smk-label">Pilih siswa</label>
-            <select name="siswa_id" class="smk-select">
-                <option value="">-- Pilih --</option>
+            <label class="smk-label">Pilih siswa (dapat memilih beberapa)</label>
+            <input type="search" id="cariSiswaDispensasi" class="smk-input" placeholder="Cari nama, NIS, atau kelas...">
+            <div class="smk-student-picker" id="daftarSiswaDispensasi">
                 @foreach($siswa as $item)
-                    <option value="{{ $item->id }}" @selected(old('siswa_id')==$item->id)>
-                        {{ $item->nama }} — {{ $item->nis }} ({{ $item->kelas->nama_kelas ?? '-' }})
-                    </option>
+                    <label class="smk-student-option" data-search="{{ strtolower($item->nama.' '.$item->nis.' '.($item->kelas->nama_kelas ?? '')) }}">
+                        <input type="checkbox" name="siswa_ids[]" value="{{ $item->id }}" @checked(in_array($item->id, old('siswa_ids', [])))>
+                        <span><strong>{{ $item->nama }}</strong><small>{{ $item->nis }} · {{ $item->kelas->nama_kelas ?? '-' }}</small></span>
+                    </label>
                 @endforeach
-            </select>
+            </div>
+            <small class="smk-sub">Centang seluruh siswa yang akan menerima informasi dispensasi.</small>
         </div>
         <button type="submit" class="smk-btn smk-btn-primary">Simpan</button>
     </form>
@@ -97,6 +99,12 @@
 document.getElementById('tujuan')?.addEventListener('change', function () {
     document.getElementById('pilihKelas').style.display = this.value === 'kelas' ? '' : 'none';
     document.getElementById('pilihSiswa').style.display = this.value === 'siswa' ? '' : 'none';
+});
+document.getElementById('cariSiswaDispensasi')?.addEventListener('input', function () {
+    const keyword = this.value.toLowerCase().trim();
+    document.querySelectorAll('#daftarSiswaDispensasi .smk-student-option').forEach((item) => {
+        item.hidden = !item.dataset.search.includes(keyword);
+    });
 });
 </script>
 @endpush

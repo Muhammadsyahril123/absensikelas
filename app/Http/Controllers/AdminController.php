@@ -82,6 +82,28 @@ class AdminController extends Controller
         return back()->with('success', 'Data guru berhasil diperbarui.');
     }
 
+
+    public function guruDestroy(Guru $guru)
+    {
+        abort_unless($guru->user && in_array($guru->user->role, ['guru', 'guru_piket'], true), 404);
+
+        $userId = $guru->user_id;
+        $punyaRiwayat = DB::table('catatan_absensi')->where('dibuat_oleh', $userId)->exists()
+            || DB::table('catatan_absensi')->where('guru_pelapor_id', $userId)->exists()
+            || DB::table('catatan_absensi')->where('ditindaklanjuti_oleh', $userId)->exists()
+            || DB::table('dispensasi')->where('guru_piket_id', $userId)->exists()
+            || DB::table('kalender_sekolah')->where('dibuat_oleh', $userId)->exists()
+            || DB::table('pengajuan_izin_sakit')->where('diperiksa_oleh', $userId)->exists()
+            || DB::table('pengajuan_keterlambatan')->where('diperiksa_oleh', $userId)->exists();
+
+        if ($punyaRiwayat) {
+            return back()->with('error', 'Akun tidak dapat dihapus karena sudah memiliki riwayat aktivitas. Ubah role atau nonaktifkan aksesnya agar riwayat tetap terjaga.');
+        }
+
+        DB::transaction(fn () => $guru->user->delete());
+        return back()->with('success', 'Akun guru berhasil dihapus.');
+    }
+
     public function kelasIndex()
     {
         $kelas = Kelas::withCount('siswa')->with(['guru' => fn ($q) => $q->orderBy('nama')])->orderBy('nama_kelas')->get();
@@ -106,6 +128,17 @@ class AdminController extends Controller
         ]);
         $kelas->update($data);
         return back()->with('success', 'Data kelas berhasil diperbarui.');
+    }
+
+
+    public function kelasDestroy(Kelas $kelas)
+    {
+        if ($kelas->siswa()->exists() || $kelas->guru()->exists() || DB::table('dispensasi')->where('kelas_id', $kelas->id)->exists()) {
+            return back()->with('error', 'Kelas tidak dapat dihapus karena masih memiliki siswa atau penugasan guru. Pindahkan data terkait terlebih dahulu.');
+        }
+
+        $kelas->delete();
+        return back()->with('success', 'Kelas berhasil dihapus.');
     }
 
     public function penugasanIndex()

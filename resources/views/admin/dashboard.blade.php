@@ -16,10 +16,10 @@
 <h2 class="smk-section-title">Manajemen Sistem</h2>
 <p class="smk-section-sub">Pengaturan utama hanya dapat diakses oleh admin.</p>
 <div class="smk-grid">
-    <a class="smk-menu" href="{{ route('admin.guru.index') }}"><h3>Kelola Guru</h3><p>Tambah guru dan perbarui data guru.</p></a>
-    <a class="smk-menu" href="{{ route('admin.kelas.index') }}"><h3>Kelola Kelas</h3><p>Tambah dan perbarui data kelas.</p></a>
-    <a class="smk-menu" href="{{ route('admin.penugasan.index') }}"><h3>Penugasan Guru</h3><p>Tentukan wali kelas dan guru pengajar.</p></a>
+    <a class="smk-menu" href="{{ route('admin.guru.index') }}"><h3><i class="bi bi-person-badge"></i> Kelola Guru</h3><p>Tambah guru dan perbarui data guru.</p></a>
+    <a class="smk-menu" href="{{ route('admin.kelas.index') }}"><h3><i class="bi bi-building"></i> Kelola Kelas</h3><p>Tambah dan perbarui data kelas.</p></a>
+    <a class="smk-menu" href="{{ route('admin.penugasan.index') }}"><h3><i class="bi bi-diagram-3"></i> Penugasan Guru</h3><p>Tentukan wali kelas dan guru pengajar.</p></a>
     <a class="smk-menu" href="{{ route('admin.pengaturan.edit') }}"><h3>Pengaturan Absensi</h3><p>Lokasi sekolah, radius GPS, dan jam absensi.</p></a>
-    <a class="smk-menu" href="{{ route('admin.kalender.index') }}"><h3>Kalender Sekolah</h3><p>Atur hari sekolah dan hari libur.</p></a>
+    <a class="smk-menu" href="{{ route('admin.kalender.index') }}"><h3><i class="bi bi-calendar3"></i> Kalender Sekolah</h3><p>Atur hari sekolah dan hari libur.</p></a>
 </div>
 @endsection

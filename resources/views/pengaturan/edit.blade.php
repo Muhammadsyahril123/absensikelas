@@ -5,6 +5,12 @@
 <h1 class="smk-section-title">Pengaturan Sekolah</h1>
 <p class="smk-section-sub">Lokasi GPS, radius, dan jam absensi — dikelola admin.</p>
 
+@if($jamTidakKonsisten)
+<div class="smk-alert smk-alert-warning">
+    Urutan jam absensi pada database tidak konsisten. Pastikan jam masuk &le; batas toleransi &le; batas wajib alasan &lt; jam tutup. Perbaiki nilainya sebelum menguji absensi.
+</div>
+@endif
+
 <div class="smk-card">
     <form method="POST" action="{{ route('admin.pengaturan.update') }}" class="smk-stack">
         @csrf
